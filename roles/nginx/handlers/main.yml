@@ -8,4 +8,6 @@
 - name: Reload Nginx
   ansible.builtin.command:
     cmd: nginx -s reload
+  register: nginx_reload
+  changed_when: nginx_reload.rc == 0
   listen: Reload Nginx configuration

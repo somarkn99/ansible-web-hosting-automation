@@ -24,6 +24,8 @@
 - name: Start Nginx
   ansible.builtin.command:
     cmd: nginx
+  register: nginx_start
+  changed_when: nginx_start.rc == 0
   when: nginx_status.rc == 3
 
 
