@@ -1,0 +1,156 @@
+---
+name: Infrastructure CI
+
+"on":
+  push:
+    branches:
+      - main
+
+  pull_request:
+    branches:
+      - main
+
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PYTHON_VERSION: "3.13"
+
+jobs:
+  lint:
+    name: Code Quality
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: |
+            requirements.txt
+            requirements-dev.txt
+
+      - name: Install Python dependencies
+        run: |
+          python -m pip install -r requirements-dev.txt
+
+      - name: Install Ansible collections
+        run: |
+          ansible-galaxy collection install -r requirements.yml
+
+      - name: Run YAML Lint
+        run: |
+          yamllint --strict .yamllint site.yml compose.yaml requirements.yml inventory/ roles/ .github/workflows/
+
+      - name: Run Ansible Lint
+        run: |
+          ansible-lint
+
+  syntax:
+    name: Syntax Validation
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: requirements.txt
+
+      - name: Install Ansible Core
+        run: python -m pip install -r requirements.txt
+
+      - name: Install Ansible collections
+        run: ansible-galaxy collection install -r requirements.yml
+
+      - name: Validate Docker Compose configuration
+        run: docker compose config --quiet
+
+      - name: Validate Ansible inventory
+        run: ansible-inventory --graph
+
+      - name: Validate Ansible playbook syntax
+        run: ansible-playbook site.yml --syntax-check
+
+  integration:
+    name: Integration Testing
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    needs:
+      - lint
+      - syntax
+
+    env:
+      ANSIBLE_NOCOLOR: "1"
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: requirements.txt
+
+      - name: Install Ansible Core
+        run: python -m pip install -r requirements.txt
+
+      - name: Install Ansible collections
+        run: ansible-galaxy collection install -r requirements.yml
+
+      - name: Create test infrastructure
+        run: docker compose up -d --wait
+
+      - name: Verify container status
+        run: docker compose ps
+
+      - name: Verify Ansible connectivity
+        run: ansible webservers -m ansible.builtin.ping
+
+      - name: Provision web servers
+        run: ansible-playbook site.yml
+
+      - name: Verify idempotency
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          ansible-playbook site.yml | tee /tmp/ansible-recap.log
+
+          for host in web-01 web-02; do
+            if ! grep -Eq "^${host}[[:space:]]+:.*changed=0[[:space:]]" /tmp/ansible-recap.log; then
+              echo "Idempotency check failed for ${host}"
+              exit 1
+            fi
+          done
+
+          echo "Idempotency check passed"
+
+      - name: Show infrastructure logs on failure
+        if: failure()
+        run: |
+          docker compose ps -a
+          docker compose logs
+
+      - name: Cleanup test infrastructure
+        if: always()
+        run: docker compose down --volumes --remove-orphans
