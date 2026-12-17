@@ -1,0 +1,47 @@
+---
+- name: Validate websites variable
+  ansible.builtin.assert:
+    that:
+      - websites is defined
+      - websites is sequence
+      - websites is not string
+      - websites is not mapping
+      - websites | length > 0
+    fail_msg: "Websites must be a non-empty list."
+    quiet: true
+
+- name: Validate individual website configuration
+  ansible.builtin.assert:
+    that:
+      - item is mapping
+      - item.domain is defined
+      - item.domain is string
+      - item.domain is match('^[a-z0-9][a-z0-9-]*[.]test$')
+      - item.user is defined
+      - item.user is string
+      - item.user is match('^[a-z][a-z0-9_-]{0,30}$')
+      - item.user not in ['root', 'www-data', 'nobody']
+      - item.title is defined
+      - item.title is string
+      - item.title | trim | length > 0
+      - item.enabled is defined
+      - item.enabled is boolean
+    fail_msg: "Invalid website configuration."
+    quiet: true
+  loop: "{{ websites }}"
+  loop_control:
+    label: "{{ item.domain | default('undefined') }}"
+
+- name: Ensure website domains are unique
+  ansible.builtin.assert:
+    that:
+      - websites | map(attribute='domain') | unique | list | length == websites | length
+    fail_msg: "Duplicate website domains detected."
+    quiet: true
+
+- name: Ensure website users are unique
+  ansible.builtin.assert:
+    that:
+      - websites | map(attribute='user') | unique | list | length == websites | length
+    fail_msg: "Duplicate website users detected."
+    quiet: true

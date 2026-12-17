@@ -1,0 +1,26 @@
+name: ansible-web-hosting-automation
+
+services:
+  web-01:
+    image: python:3.13-slim
+    hostname: web-01
+    command: [ "sleep", "infinity" ]
+
+    ports:
+      - "127.0.0.1:8081:80"
+
+    mem_limit: 256m
+    cpus: 0.5
+    pids_limit: 100
+
+  web-02:
+    image: python:3.13-slim
+    hostname: web-02
+    command: [ "sleep", "infinity" ]
+
+    ports:
+      - "127.0.0.1:8082:80"
+
+    mem_limit: 256m
+    cpus: 0.5
+    pids_limit: 100

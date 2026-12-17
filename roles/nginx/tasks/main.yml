@@ -1,0 +1,63 @@
+---
+- name: Install Nginx
+  ansible.builtin.apt:
+    name: nginx
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+    install_recommends: false
+    policy_rc_d: 101
+
+- name: Validate Nginx configuration
+  ansible.builtin.command:
+    cmd: nginx -t
+  changed_when: false
+
+- name: Check whether Nginx is running
+  ansible.builtin.command:
+    cmd: start-stop-daemon --status --exec /usr/sbin/nginx
+  register: nginx_status
+  changed_when: false
+  failed_when: nginx_status.rc not in [0, 3]
+  check_mode: false
+
+- name: Start Nginx
+  ansible.builtin.command:
+    cmd: nginx
+  when: nginx_status.rc == 3
+
+
+- name: Deploy default Nginx configuration
+  ansible.builtin.copy:
+    src: default.conf
+    dest: /etc/nginx/sites-available/default
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Reload Nginx configuration
+
+- name: Ensure default virtual host is enabled
+  ansible.builtin.file:
+    src: /etc/nginx/sites-available/default
+    path: /etc/nginx/sites-enabled/default
+    state: link
+  notify: Reload Nginx configuration
+
+- name: Apply pending Nginx configuration changes
+  ansible.builtin.meta: flush_handlers
+
+- name: Verify Nginx HTTP availability
+  ansible.builtin.uri:
+    url: http://127.0.0.1/health
+    method: GET
+    status_code: 200
+    return_content: true
+    use_proxy: false
+    follow_redirects: none
+  register: nginx_health
+  until:
+    - nginx_health.status | default(-1) == 200
+    - nginx_health.content | default('') | trim == 'healthy'
+  retries: 5
+  delay: 2
+  when: not ansible_check_mode

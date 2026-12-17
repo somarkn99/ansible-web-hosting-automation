@@ -1,0 +1,16 @@
+---
+websites:
+  - domain: shop.test
+    user: shop
+    title: "Online Store"
+    enabled: true
+
+  - domain: blog.test
+    user: blog
+    title: "Technology Blog"
+    enabled: false
+
+  - domain: portfolio.test
+    user: portfolio
+    title: "Personal Portfolio"
+    enabled: true

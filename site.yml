@@ -1,0 +1,15 @@
+---
+- name: Configure web hosting infrastructure
+  hosts: webservers
+  gather_facts: true
+  any_errors_fatal: true
+
+  pre_tasks:
+    - name: Validate website configuration
+      ansible.builtin.import_role:
+        name: websites
+        tasks_from: validate
+
+  roles:
+    - nginx
+    - websites

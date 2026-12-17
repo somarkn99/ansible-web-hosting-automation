@@ -1,0 +1,34 @@
+# Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+
+# Ansible
+.ansible/
+*.retry
+*.log
+# Installed from requirements.yml
+collections/ansible_collections/
+
+# Secrets
+.env
+.env.*
+!.env.example
+.vault_pass*
+.vault_password*
+vault_pass.txt
+*.pem
+*.key
+id_rsa*
+id_ed25519*
+
+# Docker Compose local overrides
+compose.override.yaml
+compose.override.yml
+
+# Editors and OS
+.DS_Store
+.idea/
+.vscode/
+*.swp
