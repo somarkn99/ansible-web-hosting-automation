@@ -46,14 +46,25 @@
     label: "{{ item.domain }}"
   notify: Reload Nginx configuration
 
-- name: Enable or disable Nginx virtual hosts
+- name: Enable Nginx virtual hosts
   ansible.builtin.file:
-    src: "{{ '/etc/nginx/sites-available/' ~ item.domain ~ '.conf' if item.enabled | bool else omit }}"
+    src: "/etc/nginx/sites-available/{{ item.domain }}.conf"
     path: "/etc/nginx/sites-enabled/{{ item.domain }}.conf"
-    state: "{{ 'link' if item.enabled | bool else 'absent' }}"
+    state: link
   loop: "{{ websites }}"
   loop_control:
     label: "{{ item.domain }}"
+  when: item.enabled | bool
+  notify: Reload Nginx configuration
+
+- name: Disable Nginx virtual hosts
+  ansible.builtin.file:
+    path: "/etc/nginx/sites-enabled/{{ item.domain }}.conf"
+    state: absent
+  loop: "{{ websites }}"
+  loop_control:
+    label: "{{ item.domain }}"
+  when: not (item.enabled | bool)
   notify: Reload Nginx configuration
 
 - name: Apply pending Nginx handlers
@@ -69,12 +80,12 @@
     return_content: true
     use_proxy: false
     follow_redirects: none
-  register: website_check
+  register: websites_enabled_check
   until:
-    - website_check.status | default(-1) == 200
-    - "('<h1>' ~ (item.title | e) ~ '</h1>') in (website_check.content | default(''))"
-    - "('Domain: ' ~ item.domain) in (website_check.content | default(''))"
-    - "('Server: ' ~ inventory_hostname) in (website_check.content | default(''))"
+    - websites_enabled_check.status | default(-1) == 200
+    - "('<h1>' ~ (item.title | e) ~ '</h1>') in (websites_enabled_check.content | default(''))"
+    - "('Domain: ' ~ item.domain) in (websites_enabled_check.content | default(''))"
+    - "('Server: ' ~ inventory_hostname) in (websites_enabled_check.content | default(''))"
   retries: 3
   delay: 2
   loop: "{{ websites }}"
@@ -93,8 +104,8 @@
     status_code: 404
     use_proxy: false
     follow_redirects: none
-  register: disabled_website_check
-  until: disabled_website_check.status | default(-1) == 404
+  register: websites_disabled_check
+  until: websites_disabled_check.status | default(-1) == 404
   retries: 3
   delay: 2
   loop: "{{ websites }}"
@@ -103,7 +114,6 @@
   when:
     - not (item.enabled | bool)
     - not ansible_check_mode
-
 
 - name: Verify unknown domains return 404
   ansible.builtin.uri:
@@ -114,8 +124,8 @@
     status_code: 404
     use_proxy: false
     follow_redirects: none
-  register: unknown_domain_check
-  until: unknown_domain_check.status | default(-1) == 404
+  register: websites_unknown_domain_check
+  until: websites_unknown_domain_check.status | default(-1) == 404
   retries: 3
   delay: 2
   when: not ansible_check_mode

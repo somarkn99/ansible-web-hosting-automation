@@ -1,10 +1,13 @@
+---
 name: ansible-web-hosting-automation
 
 services:
   web-01:
     image: python:3.13-slim
     hostname: web-01
-    command: [ "sleep", "infinity" ]
+    command:
+      - sleep
+      - infinity
 
     ports:
       - "127.0.0.1:8081:80"
@@ -16,7 +19,9 @@ services:
   web-02:
     image: python:3.13-slim
     hostname: web-02
-    command: [ "sleep", "infinity" ]
+    command:
+      - sleep
+      - infinity
 
     ports:
       - "127.0.0.1:8082:80"
